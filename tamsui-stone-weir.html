@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>淡水沙崙的石頭記憶</title>
+<meta name="claude:search" content="認識淡水石滬文化資產的小遊戲。玩家操控小人物在潮間帶搬石堆滬、撿珠螺、抓魚、清理垃圾，從火山時代一路玩到今天。">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#e6efec;--ink:#14333b;--card:#fbfdfc;--key:#2f5d66;--hot:#f2b63d;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e2228;--ink:#e3f0ec;--card:#17343c;--key:#4d828c;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#0e2228;--ink:#e3f0ec;--card:#17343c;--key:#4d828c;color-scheme:dark}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:'Noto Sans TC',sans-serif;touch-action:manipulation;user-select:none;-webkit-user-select:none}
+main{max-width:min(420px,calc((100vh - 310px)*.75));min-width:290px;margin:auto;padding:8px}
+#hud{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:14px;gap:8px;flex-wrap:wrap}
+.hud-left,.hud-right{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pill{background:var(--card);border:1px solid #2f5d6633;border-radius:999px;padding:2px 8px;font-size:12px}
+#renameBtn{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--hot);color:#14333b}
+#task{font-size:14px;min-height:42px;margin:4px 0;line-height:1.5}
+#stage{position:relative}
+canvas{width:100%;display:block;border-radius:10px}
+#card{position:absolute;inset:0;background:var(--card);border-radius:10px;padding:18px;overflow:auto;display:flex;flex-direction:column;gap:8px;line-height:1.7;font-size:14px}
+#card[hidden]{display:none}
+#card h2{margin:auto 0 0;font-size:21px;font-weight:900}
+#card p{margin:0}
+button{font:700 16px 'Noto Sans TC',sans-serif;border:0;border-radius:12px;background:var(--key);color:#fff;touch-action:none;cursor:pointer}
+button:focus-visible{outline:3px solid var(--hot)}
+#card.cover{background:linear-gradient(#08252ee6,#08252e55 55%,#08252ecc);color:#fff;text-align:center;text-shadow:0 2px 8px #000a}
+#card.cover h2{font-size:clamp(26px,8vw,34px);line-height:1.4}
+#talk{margin-top:6px;min-height:44px;padding:8px 12px;border-radius:10px;background:var(--card);font-size:14px;line-height:1.5;border-left:5px solid var(--hot)}
+.opt{display:block;width:100%;padding:8px;margin-top:6px;font-size:14px}
+.opt[aria-pressed=true]{background:var(--hot);color:#14333b}
+#ans{display:block;min-height:24px;margin-top:4px}
+#plays{font-weight:700}
+#will{position:absolute;top:10px;right:12px;font-size:12px;font-weight:700;background:var(--hot);color:#14333b;border-radius:8px;padding:2px 8px}
+#go{padding:12px;margin-bottom:auto}
+#pad{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+#d{display:grid;grid-template:repeat(3,44px)/repeat(3,48px);gap:3px}
+#act{width:110px;height:110px;border-radius:50%;background:var(--hot);color:#14333b}
+
+/* 留名彈窗與訪客簿 */
+#nameModal{position:absolute;inset:0;z-index:20;background:#08252ecc;backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:14px;border-radius:10px}
+#nameModal[hidden]{display:none}
+.name-box{width:100%;background:var(--card);color:var(--ink);border-radius:16px;padding:18px;box-shadow:0 12px 30px #0006;text-align:center}
+.name-box h2{margin:0 0 6px;font-size:20px;font-weight:900}
+.name-box p{margin:0 0 12px;font-size:13px;opacity:.85;line-height:1.5}
+.name-box input{width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:2px solid var(--key);font:700 15px 'Noto Sans TC',sans-serif;background:var(--bg);color:var(--ink);margin-bottom:10px}
+.name-actions{display:flex;gap:8px}
+.name-actions button{flex:1;padding:10px;font-size:14px}
+#guestEnter{background:#6d8c93}
+.recent-box{margin-top:12px;text-align:left;background:var(--bg);border-radius:10px;padding:8px 10px;font-size:12px;max-height:110px;overflow:auto}
+.recent-box ul{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:4px}
+.recent-box li{display:flex;justify-content:space-between;gap:8px}
+</style>
+</head>
+<body>
+<main>
+<div id="hud">
+  <div class="hud-left">
+    <span id="era"></span>
+    <span class="pill">玩家：<span id="meName">訪客</span></span>
+    <button id="renameBtn" type="button">改名</button>
+  </div>
+  <div class="hud-right">
+    <span class="pill">參訪：<span id="visitTotal">0</span> 人</span>
+    <span id="count"></span>
+  </div>
+</div>
+<div id="task"></div>
+<div id="stage">
+  <canvas id="c" width="720" height="960" aria-label="淡水潮間帶"></canvas>
+  <div id="card"></div>
+
+  <!-- 一進入頁面先留名 -->
+  <div id="nameModal" role="dialog" aria-modal="true" aria-labelledby="nameTitle">
+    <div class="name-box">
+      <h2 id="nameTitle">歡迎來到淡水沙崙</h2>
+      <p>留下你的用戶名稱，會記錄到參訪人數與訪客名單中。</p>
+      <input id="nameInput" type="text" maxlength="20" placeholder="輸入暱稱（例如：小芸）" autocomplete="off">
+      <div class="name-actions">
+        <button id="guestEnter" type="button">訪客進入</button>
+        <button id="saveNameEnter" type="button">留名進入</button>
+      </div>
+      <div class="recent-box">
+        <strong>最近參訪（不重複：<span id="uniqueVisitors">0</span> 人）</strong>
+        <ul id="recentList"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="talk" aria-live="polite"></div>
+<div id="pad">
+<div id="d">
+<button data-k="u" style="grid-area:1/2" aria-label="上">▲</button>
+<button data-k="l" style="grid-area:2/1" aria-label="左">◀</button>
+<button data-k="r" style="grid-area:2/3" aria-label="右">▶</button>
+<button data-k="d" style="grid-area:3/2" aria-label="下">▼</button>
+</div>
+<button id="act">拾起／放下</button>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id),x=$('c').getContext('2d'),fog=document.createElement('canvas'),f=fog.getContext('2d');
+fog.width=720;fog.height=960;
+const R=(a,b)=>a+Math.random()*(b-a),D=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const arc=i=>{const a=Math.PI*(1.04+i*.92/11);return{x:180+145*Math.cos(a),y:295+130*Math.sin(a)}};
+let s=0,p,items,goals,held,keys={},paused=true,time,tide=0,msg='',msgT=0,lit=[],phase,t=0,ding=null,anim=null,label='';
+const S=[
+['序章：十萬年前','火山給的禮物','大屯火山群噴發，留下大量安山岩。經過長年風化與海浪侵蝕，石頭堆積在淡水的潮間帶。','看看淡水的石頭從哪裡來。'],
+['清代：修滬','看潮水，補缺口','約 18、19 世紀，移居此地的漢人用「乾砌法」堆石成堤，不靠水泥。颱風打散了堤防，快在漲潮前修好！','把石頭搬到形狀相同的缺口（●▲■）。'],
+['清代：漲潮與退潮','漲潮進魚，退潮困魚','先民觀察潮差和魚群洄游，讓魚隨漲潮游進石滬，退潮時就被留在裡面。','走到「觀潮石」按按鈕讓潮水退去，再撿 3 顆珠螺。'],
+['清末到日治時期','今天換你巡滬','石滬是聚落的重要漁業資產，由家族共有，按日子或潮汐輪流管理，也一起出錢出力修堤。','戴上輪值牌，和阿伯說話，再巡查 3 個亮點。'],
+['戰後到 1970 年代','豐收的提籃','石滬仍是沿岸居民重要的漁法，北臺灣有一段重要的石滬帶。換上雨鞋、提起竹籃吧！','撿起石滬裡的 4 條魚。'],
+['1980 年代到今天','危機與新生','動力漁船普及、近海魚少了，加上漁人碼頭興建與填海，部分石滬被拆除或掩埋。2000 年代起，政府投入修復。','垃圾搬到回收桶、落石搬回缺口，讓海岸亮起來。最後走上觀景平台。'],
+['清代中葉：築滬','就地取材，堆出石滬','清代中葉，居住在淡水沿海的先民就地取用潮間帶的塊石，不用水泥，一塊塊乾砌成弧形石滬。','就地搬運塊石放進虛線圈，堆砌出石滬的形狀。']];
+function card(title,sub,body,btn,fn){paused=true;keys={};$('card').className='';$('card').hidden=false;$('card').innerHTML=`<h2>${title}</h2><p><b>${sub}</b></p><p>${body}</p><button id="go">${btn}</button>`;$('go').onclick=()=>{$('card').hidden=true;paused=false;fn&&fn()}}
+const say=(m,w)=>{$('talk').textContent=m;msgT=3.5;ding=w};
+const item=(type,px,py,shape)=>({type,x:px,y:py,shape,hx:px,hy:py});
+function load(n){
+s=n;p={x:180,y:385,dir:1,move:0};items=[];goals=[];held=null;lit=[];phase=0;time=75;tide=0;msg='';ding=null;
+if(n==6)[0,2,4,7,9,11].forEach((i,k)=>{goals.push({...arc(i),shape:0});items.push(item('rock',45+k*54,380+k%2*25,0))});
+if(n==1){[2,4,7,9].forEach((i,k)=>goals.push({...arc(i),shape:k%3}));[2,0,1,0].forEach((h,k)=>items.push(item('rock',50+k*85,390+(k%2)*30,h)))}
+if(n==2){tide=1;for(let k=0;k<3;k++)items.push(item('snail',90+k*90+R(-10,10),R(215,300)))}
+if(n==3){goals=[1,6,10].map(i=>({...arc(i),y:arc(i).y+22}))}
+if(n==4)for(let k=0;k<4;k++)items.push(item('fish',80+k*65,R(210,295)));
+if(n==5){[[70,340],[180,235],[280,345]].forEach(a=>items.push(item('trash',...a)));goals.push({...arc(3),shape:0});items.push(item('rock',120,285,0))}
+const c=S[n];$('era').textContent=c[0];$('task').textContent=c[3];
+$('talk').textContent='按下「開始」，出發吧！';anim=null;
+card(c[1],c[0],c[2]+(n?'<br><br>任務：'+c[3]:''),n?'開始':'播放動畫',()=>{if(n==0)anim=0;else say('小探險家：出發！')});
+}
+function next(){
+if(s==6)return load(1);
+if(s<5)return load(s+1);
+card('遊戲結束','一起去淡水看石滬吧！','石滬是火山的石頭、先民的雙手和家族合作留下的文化資產。出發前查潮汐表，不踩踏、不搬動石頭，注意漲潮。<br><br><b>小調查：你有意願去淡水看石滬嗎？</b>'+['很想去！','有機會想去','暫時沒有'].map(o=>`<button class="opt">${o}</button>`).join('')+'<span id="ans" aria-live="polite"></span><span id="will"></span>','再玩一次',()=>{addPlay();load(0)});show();
+const o=document.querySelectorAll('.opt');o.forEach((b,i)=>b.onclick=()=>{o.forEach(n=>n.setAttribute('aria-pressed',n==b));vote(i);$('ans').textContent=['太棒了！記得挑退潮時間出發。','好喔，有空到淡水走走時別忘了石滬。','沒關係，謝謝你認識了淡水石滬！'][i]});
+}
+
+// 留名 + 參訪人數（localStorage + 相容原本 store 介面）
+const VKEY={user:'tamsui_user_name',total:'tamsui_visit_total',list:'tamsui_visitor_list'};
+function readList(){try{return JSON.parse(localStorage.getItem(VKEY.list))||[]}catch{return[]}}
+function readTotal(){return Number(localStorage.getItem(VKEY.total))||0}
+function nowStr(){return new Date().toLocaleString('zh-TW',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'})}
+function escapeHtml(str){const d=document.createElement('div');d.textContent=String(str);return d.innerHTML}
+
+let plays=readTotal()||null,will=null,q=Promise.resolve();
+function show(){
+const user=localStorage.getItem(VKEY.user)||'訪客';
+const total=readTotal();
+const list=readList();
+const unique=new Set(list.map(v=>v.name)).size;
+if($('meName'))$('meName').textContent=user;
+if($('visitTotal'))$('visitTotal').textContent=total;
+if($('uniqueVisitors'))$('uniqueVisitors').textContent=unique;
+if($('plays'))$('plays').textContent='累計遊玩人次：'+(plays!==null?plays:total);
+if($('will'))$('will').textContent=will===null?'有意願造訪：—':'有意願造訪：'+will+' 人';
+if($('recentList')){
+  $('recentList').innerHTML=list.length
+    ?list.slice(0,8).map((v,i)=>`<li><span>#${list.length-i} ${escapeHtml(v.name)}</span><span>${escapeHtml(v.time)}</span></li>`).join('')
+    :'<li><span>尚無紀錄，快來留名吧！</span><span></span></li>';
+}}
+
+function recordVisitor(rawName,isRename=false){
+const name=(rawName||'').trim()||'匿名訪客';
+localStorage.setItem(VKEY.user,name);
+if(!isRename){
+  const nextTotal=readTotal()+1;
+  const list=readList();
+  list.unshift({name,time:nowStr()});
+  localStorage.setItem(VKEY.total,String(nextTotal));
+  localStorage.setItem(VKEY.list,JSON.stringify(list));
+  plays=nextTotal;
+}
+$('nameModal').hidden=true;
+show();
+}
+
+const store=(async()=>{
+const db=window.claude&&await claude.use('db'),user=db&&await claude.use('user'),id=user&&await user.id();
+if(!id)return null;
+db.collection('plays').onSnapshot(s=>{plays=s.docs.reduce((a,d)=>a+(+d.data().n||0),0);show()},()=>{});
+db.collection('votes').onSnapshot(s=>{will=s.docs.filter(d=>d.data().v<2).length;show()},()=>{});
+return{db,id}})().catch(()=>null);
+const save=job=>q=q.then(async()=>{const st=await store;if(st)await job(st)}).catch(()=>{});
+const addPlay=()=>save(async({db,id})=>{const d=db.doc('plays/'+id),s=await d.get();await d.set({n:(s.exists?+s.data().n||0:0)+1})});
+const vote=v=>save(({db,id})=>db.doc('votes/'+id).set({v}));
+
+const left=()=>goals.filter(g=>!g.done).length+items.filter(i=>!i.done&&i.type!='rock').length;
+const NAME={rock:'拾起石頭',trash:'撿垃圾',snail:'撿珠螺',fish:'抓魚'};
+const near=()=>items.find(i=>!i.done&&D(p,i)<30&&!(i.type=='snail'&&tide>.2));
+function actLabel(){
+if(anim!==null)return anim<10?'跳過動畫':'下一關';
+if(held)return held.type=='trash'?'放下垃圾':'放下石頭';
+if(s==2&&!phase&&D(p,{x:40,y:355})<45)return'看潮水';
+if(s==3&&D(p,{x:250,y:375})<50)return'和阿伯說話';
+const i=near();return i?NAME[i.type]:'拾起／放下'}
+function endAnim(){anim=null;load(6)}
+function act(){
+if(paused)return;
+if(anim!==null){if(anim<10)anim=10;else endAnim();return}
+if(held){
+ const h=held;
+ if(h.type=='trash'&&D(p,{x:325,y:420})<45){h.done=true;lit.push({x:h.hx,y:h.hy,r:0});say('清乾淨了！')}
+ else{const g=h.type=='rock'&&goals.find(g=>!g.done&&D(p,g)<34);
+  if(g&&g.shape==h.shape){g.done=true;h.done=true;h.x=g.x;h.y=g.y;if(s==5)lit.push({...g,r:0});say('叮！卡住了',g)}
+  else{h.x=p.x;h.y=p.y+6;say(g?'形狀不合，換一塊試試。':h.type=='trash'?'先放下，記得要拿去回收桶。':'先放這裡，等一下再搬。')}}
+ held=null;return}
+if(s==2&&!phase&&D(p,{x:40,y:355})<45){phase=1;say('退潮了！珠螺露出來了');return}
+if(s==3&&D(p,{x:250,y:375})<50){phase=1;say('阿伯：今天換你巡滬啦！');return}
+const i=near();
+if(!i){say(s==2&&!phase?'潮水還很高，先去觀潮石看看。':'這裡沒有東西可拿，跟著黃色箭頭走吧。');return}
+if(i.type=='snail'){i.done=true;say('退潮拾螺子，是早年淡水人的日常加菜！')}
+else if(i.type=='fish'){i.done=true;say('抓到了，放進竹籃！')}
+else{held=i;say(i.type=='trash'?'小探險家：這垃圾不該留在潮間帶！':'嘿咻！這塊安山岩好沉啊，搬去虛線圈吧。')}
+}
+function update(dt){
+const l=actLabel();if(l!=label)$('act').textContent=label=l;
+if(paused)return;
+if(anim!==null){const c=anim<3?'轟！大屯火山噴發了，滾燙的岩漿冷卻成岩石。':anim<6.5?'嘩啦！海浪一次又一次拍打著大岩石。':anim<10?'經過漫長歲月，大岩石變成一塊塊小石頭。':'海浪退去，小石頭留在淡水的海邊。按「下一關」繼續。';
+if($('talk').textContent!=c)$('talk').textContent=c;anim=Math.min(10,anim+dt);return}
+let dx=(keys.r?1:0)-(keys.l?1:0),dy=(keys.d?1:0)-(keys.u?1:0);
+p.move=dx||dy;
+if(p.move){const v=115*dt/Math.hypot(dx,dy);p.x=Math.max(14,Math.min(346,p.x+dx*v));p.y=Math.max(125,Math.min(450,p.y+dy*v));if(dx)p.dir=dx}
+if(held){held.x=p.x;held.y=p.y-30}
+msgT-=dt;if(phase&&s==2)tide=Math.max(0,tide-dt*.6);
+lit.forEach(l=>l.r=Math.min(115,l.r+dt*80));
+if(s==1){time-=dt;if(time<0){time=75;say('漲潮了！等一下再繼續，已補的還在');p.y=420;if(held){held.x=held.hx;held.y=held.hy;held=null}}}
+if(s==3&&phase)goals.forEach(g=>{if(!g.done&&D(p,g)<20){g.done=true;say('這段石堤沒問題！',g)}});
+if(!s){$('count').textContent='';return}
+$('count').textContent=(s==1?'退潮倒數 '+Math.ceil(time)+' 秒 ':'')+'剩 '+left();
+if(!left()){
+ if(s!=5){paused=true;const done=s;setTimeout(()=>card('完成！',S[done][0],done==6?'石滬堆好了！接下來看看先民怎麼照顧它。':'你又學會一項石滬的智慧。','下一關',next),700)}
+ else{$('task').textContent='海岸亮起來了！走上右下方的觀景平台。';if(D(p,{x:300,y:450})<45)next()}
+}
+}
+function E(px,py,rx,ry,c){x.fillStyle=c;x.beginPath();x.ellipse(px,py,rx,ry,0,0,7);x.fill()}
+function B(px,py,w,h,c){x.fillStyle=c;x.fillRect(px,py,w,h)}
+function P(c,...a){x.fillStyle=c;x.beginPath();x.moveTo(a[0],a[1]);for(let i=2;i<a.length;i+=2)x.lineTo(a[i],a[i+1]);x.fill()}
+function T(m,px,py,n=11,c='#14333b'){x.font=`700 ${n}px 'Noto Sans TC',sans-serif`;x.textAlign='center';x.fillStyle=c;x.fillText(m,px,py)}
+function stone(px,py,h){E(px,py+6,15,7,'#0003');const c='#596268';if(h==1)P(c,px,py-13,px+15,py+9,px-15,py+9);else if(h==2)B(px-12,py-12,24,22,c);else E(px,py,14,11,c);T('●▲■'[h],px,py+5,9,'#dfe6e8')}
+function arrow(o){const y=o.y-27+Math.sin(t*6)*4;P('#f2b63d',o.x-7,y,o.x+7,y,o.x,y+9)}
+function draw(){
+x.setTransform(2,0,0,2,0,0);
+B(0,0,360,120,'#bfe3ea');P('#5f8f74',0,85,70,35,115,62,175,18,265,70,310,48,360,85);
+if(!s){E(175,14,8,7,'#f08a3c');for(let k=0;k<3;k++)E(182+k*12,14-k*4+Math.sin(t*2+k)*2,9,7,'#9aa')}
+B(0,85,360,400,'#2f8c99');
+P('#7fb6a8',0,200,90,165,270,165,360,200,360,360,0,360);
+P('#e8d29b',0,355,90,338,200,362,360,340,360,480,0,480);
+for(let k=0;k<9;k++){const y=100+k*26;B((k*97+t*14)%390-30,y,26,2,'#ffffff55')}
+if(s&&s!=5)[[35,440],[95,455]].forEach(a=>{B(a[0]-20,a[1]-10,40,25,'#f4ead7');P('#a9503c',a[0]-27,a[1]-9,a[0],a[1]-30,a[0]+27,a[1]-9)});
+for(let i=0;i<12;i++){const a=arc(i),g=goals.find(g=>s!=3&&D(g,a)<2);
+ if(g&&!g.done){x.setLineDash([4,3]);x.strokeStyle='#fff';x.lineWidth=2;x.beginPath();x.arc(a.x,a.y,15,0,7);x.stroke();x.setLineDash([]);T('●▲■'[g.shape],a.x,a.y+4,13,'#fff')}
+ else if(s&&s!=6||g){E(a.x,a.y+4,18,11,'#3f484d');E(a.x-3,a.y-2,13,9,'#6d777c')}}
+if(s==2){E(40,355,18,12,'#596268');T('觀潮石',40,380)}
+if(s==3){person(250,375,'#7a5a43',1,0);T('阿伯',250,398)}
+if(s==5){B(250,95,34,9,'#eee');P('#556',245,104,290,104,280,115,252,115);for(let k=0;k<4;k++)P('#b9bec0',8+k*20,135,18+k*20,112,30+k*20,135);
+ B(315,408,20,24,'#2e8b57');T('回收桶',325,445);B(265,440,85,40,'#a9744f');for(let k=0;k<6;k++)B(268+k*16,428,3,14,'#6e4a30');T('觀景平台',307,468,12,'#fff')}
+if(tide){x.globalAlpha=tide*.55;B(0,165,360,180,'#1f6f9c');x.globalAlpha=1;for(let k=0;k<6;k++)E(70+(k*47+t*25)%230,220+k*17,8,4,'#cde')}
+if(anim!==null)volcano();else items.forEach(i=>{if(i===held||i.done&&i.type!='rock'||i.type=='snail'&&tide>.2)return;
+ if(i.type=='rock'){if(!i.done)stone(i.x,i.y,i.shape)}
+ else if(i.type=='snail'){E(i.x,i.y,7,6,'#f3e2c0');E(i.x+1,i.y,3,3,'#a9744f');if(Math.sin(t*5+i.x)>.6)T('✦',i.x+9,i.y-5,11,'#fff')}
+ else if(i.type=='fish'){const w=Math.sin(t*3+i.x)*5;E(i.x+w,i.y,10,5,'#e9f1f4');P('#e9f1f4',i.x+w-8,i.y,i.x+w-16,i.y-5,i.x+w-16,i.y+5)}
+ else trash(i)});
+if(s==5&&!left()){T('︿ ︿',150+Math.sin(t)*40,60,16);E(225,430,9,6,'#e4572e');T('● ●',225,422,7)}
+}
+const cl=v=>Math.max(0,Math.min(1,v));
+function volcano(){
+const a=anim,big=j=>({x:96+j*84,y:392});
+if(a<3.2){E(175,19,17,9,'#ff7a2f');for(let k=0;k<30;k++){const q=(a*1.2+k*.137)%1;E(175+Math.sin(k*7)*100*q,18-70*q+120*q*q,4-q*2,4-q*2,k%2?'#ffb02e':'#e4472a')}
+for(let k=0;k<5;k++){const q=(a*.5+k*.2)%1;E(175+q*50+Math.sin(k*3)*8,12-q*25,8+q*18,7+q*13,'#77777799')}}
+if(a<6.5)for(let j=0;j<3;j++){const q=cl((a-.8-j*.3)/1.5),o=big(j);if(!q)continue;
+const px=175+(o.x-175)*q,py=19+(o.y-19)*q-Math.sin(q*3.14)*90,z=9+21*q;
+E(px,py,z,z*.72,q<1?'#b5452f':'#4b5358');E(px-z*.25,py-z*.2,z*.55,z*.35,q<1?'#e4722a':'#6d777c');
+if(a>4.6){x.strokeStyle='#e8eef0';x.lineWidth=cl(a-4.6)*2.5;x.beginPath();x.moveTo(px-3,py-z*.7);x.lineTo(px+5,py-4);x.lineTo(px-4,py+5);x.lineTo(px+3,py+z*.7);x.stroke()}}
+if(a>=6.5)for(let k=0;k<15;k++){const q=cl((a-6.5)/1.2),o=big(k%3),px=o.x+(40+k*20-o.x)*q,py=o.y+(372+k*37%75-o.y)*q-Math.sin(q*3.14)*30;
+E(px,py+4,11,5,'#0003');E(px,py,10,8,'#4b5358');E(px-3,py-2,5,3,'#7d878c')}
+if(a>3&&a<6.5||a>7.6&&a<9.8)for(let w=0;w<3;w++){const q=((a-3)*.8+w/3)%1,y=230+q*175;
+x.globalAlpha=(a>9?cl((9.8-a)/.8):1)*.75*Math.sin(q*3.14);for(let k=0;k<10;k++)E(k*40+Math.sin(a*3+k)*8,y,28,9,'#eafcff');
+if(q>.75)for(let k=0;k<18;k++)E(70+k*13,385-Math.abs(Math.sin(k*5))*(q-.75)*160,3,3,'#fff');x.globalAlpha=1}}
+function trash(i){P('#e9e9ef',i.x-8,i.y+6,i.x-6,i.y-6,i.x,i.y-10,i.x+9,i.y-3,i.x+7,i.y+7);B(i.x-4,i.y-2,8,3,'#d9534f')}
+function person(px,py,shirt,dir,move){
+const b=move?Math.abs(Math.sin(t*11))*4:0,era=shirt=='me';
+E(px,py+13,11,4,'#0003');x.save();x.translate(px,py-b);x.scale(dir,1);
+B(-7,7,5,7,era&&s==4?'#f2b63d':'#14333b');B(2,7,5,7,era&&s==4?'#f2b63d':'#14333b');
+B(-9,-4,18,13,era?['#c9743d','#3d6fa8','#3d6fa8','#44506b','#8a9a5b','#e4572e','#c9743d'][s]:shirt);
+E(0,-12,10,10,'#f4c9a0');E(4,-12,1.6,2,'#14333b');
+if(era&&(s==1||s==2||s==6))P('#d9b65c',-15,-17,0,-28,15,-17);else E(-2,-19,10,5,'#3a2a22');
+if(era&&s==3){B(-15,-4,8,13,'#e8d29b');T('輪',-11,6,7)}
+if(era&&s==4){E(11,5,7,6,'#a9744f')}
+x.restore()}
+function frame(now){
+const dt=Math.min(.05,(now-t*1000)/1000)||0;t=now/1000;
+update(dt);draw();
+if(anim!==null){requestAnimationFrame(frame);return}
+if(held)held.type=='trash'?trash(held):stone(held.x,held.y,held.shape);
+person(p.x,p.y,'me',p.dir,p.move&&!paused);
+if(s==5){f.setTransform(2,0,0,2,0,0);f.globalCompositeOperation='source-over';f.clearRect(0,0,360,480);f.fillStyle='rgba(75,90,110,.68)';f.fillRect(0,0,360,480);f.globalCompositeOperation='destination-out';
+ (left()?[...lit,{...p,r:45}]:[{x:180,y:240,r:900}]).forEach(l=>{const g=f.createRadialGradient(l.x,l.y,0,l.x,l.y,l.r+1);g.addColorStop(.6,'#000');g.addColorStop(1,'#0000');f.fillStyle=g;f.fillRect(0,0,360,480)});x.drawImage(fog,0,0,360,480)}
+if(!paused){
+ if(held){const g=held.type=='trash'?{x:325,y:420}:goals.find(g=>!g.done&&g.shape==held.shape);g&&arrow(g)}
+ else if(s==2&&!phase)arrow({x:40,y:355});else if(s==3)arrow(phase?goals.find(g=>!g.done)||p:{x:250,y:370});
+ else{const i=items.find(i=>!i.done);if(i)arrow(i);else if(s==5&&!left())arrow({x:307,y:445})}}
+if(ding&&msgT>2.5)T('✦叮！✦',ding.x,ding.y-22,15,'#fff');
+if(msgT<=0)ding=null;
+requestAnimationFrame(frame)}
+const K={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r',w:'u',s:'d',a:'l',d:'r'};
+onkeydown=e=>{if(paused||!$('nameModal').hidden)return;if(K[e.key]){keys[K[e.key]]=1;e.preventDefault()}if(e.key==' '){e.preventDefault();if(!e.repeat)act()}};
+onkeyup=e=>{keys[K[e.key]]=0};onblur=()=>keys={};
+document.querySelectorAll('[data-k]').forEach(b=>{b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys[b.dataset.k]=1};b.onpointerup=b.onpointercancel=b.onlostpointercapture=()=>keys[b.dataset.k]=0});
+$('act').onpointerdown=act;$('act').onclick=e=>{if(!e.detail)act()};
+
+let isRenaming=false;
+$('saveNameEnter').onclick=()=>recordVisitor($('nameInput').value,isRenaming);
+$('guestEnter').onclick=()=>recordVisitor('訪客',isRenaming);
+$('nameInput').addEventListener('keydown',e=>{if(e.key==='Enter')recordVisitor($('nameInput').value,isRenaming)});
+$('renameBtn').onclick=()=>{
+  isRenaming=true;
+  $('nameTitle').textContent='修改用戶名稱';
+  $('nameInput').value=localStorage.getItem(VKEY.user)||'';
+  $('nameModal').hidden=false;
+  $('nameInput').focus();
+};
+
+load(0);
+card('《淡水沙崙的<br>石頭記憶》','一起走進潮間帶，認識淡水石滬吧~','<span id="plays"></span>','開始遊戲',()=>{addPlay();load(0)});show();
+$('card').className='cover';$('era').textContent=$('task').textContent='';$('talk').textContent='歡迎來到淡水沙崙！';
+$('nameInput').value=localStorage.getItem(VKEY.user)||'';
+$('nameModal').hidden=false;
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
